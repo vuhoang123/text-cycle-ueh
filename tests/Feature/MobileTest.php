@@ -192,6 +192,37 @@ class MobileTest extends TestCase
         $this->assertDatabaseCount('point_transactions', $count);
     }
 
+    public function test_student_can_book_multiple_books_and_manage_each_reservation_independently(): void
+    {
+        $count = DB::table('point_transactions')->count();
+        $firstId = $this->reserve();
+        $secondBook = DB::table('books')->where('code', 'BK-000010')->firstOrFail();
+        $start = now('Asia/Ho_Chi_Minh')->addDay()->setTime(10, 0);
+        $input = ['starts_at' => $start->toIso8601String(), 'ends_at' => $start->addHour()->toIso8601String()];
+        $secondId = $this->postJson('/api/v1/books/'.$secondBook->id.'/reservations', $input)->assertCreated()->json('data.id');
+
+        $this->assertSame(2, DB::table('reservations')->where('user_id', $this->student->id)->where('status', 'ACTIVE')->count());
+        $this->assertDatabaseCount('point_transactions', $count);
+        $reservations = $this->getJson('/api/v1/profile')->assertOk()->json('data.reservations');
+        $this->assertContains($firstId, array_column($reservations, 'id'));
+        $this->assertContains($secondId, array_column($reservations, 'id'));
+        $this->postJson('/api/v1/books/'.$secondBook->id.'/reservations', $input)->assertUnprocessable();
+        $this->postJson('/api/v1/receipts/preview', ['code' => $this->availableBook()->code])->assertOk()->assertJsonPath('data.reservation.id', $firstId);
+        $this->postJson('/api/v1/receipts/preview', ['code' => $secondBook->code])->assertOk()->assertJsonPath('data.reservation.id', $secondId);
+
+        $this->postJson('/api/v1/reservations/'.$firstId.'/cancel')->assertOk();
+        $this->assertDatabaseHas('reservations', ['id' => $firstId, 'status' => 'CANCELLED']);
+        $this->assertDatabaseHas('reservations', ['id' => $secondId, 'status' => 'ACTIVE']);
+        $this->assertDatabaseCount('point_transactions', $count);
+        for ($retry = 0; $retry < 2; $retry++) {
+            $this->postJson('/api/v1/receipts/'.$secondId.'/confirm', ['code' => $secondBook->code, 'confirmed' => true])
+                ->assertOk()->assertJsonPath('data.already_received', $retry === 1);
+        }
+        $this->assertDatabaseHas('reservations', ['id' => $secondId, 'status' => 'COMPLETED']);
+        $this->assertDatabaseHas('point_transactions', ['event_key' => 'receipt:'.$secondId, 'amount' => -1]);
+        $this->assertDatabaseCount('point_transactions', $count + 1);
+    }
+
     public function test_booking_rejects_past_times_hub_hours_and_insufficient_balance(): void
     {
         $this->withToken($this->bearer($this->student));

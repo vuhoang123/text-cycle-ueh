@@ -219,7 +219,6 @@ class MobileController extends Controller
             $book = $this->bookQuery()->where('books.id', $id)->firstOrFail();
             $this->circulation->ensure(Circulation::isAvailable($book) && (int) $book->holder_id !== $user->id, 'Cuốn này hiện chưa sẵn sàng để bạn đặt lịch.');
             $this->circulation->ensure(! $book->reservation_id, 'Sách đã có lịch nhận hiệu lực.');
-            $this->circulation->ensure(! DB::table('reservations')->where('user_id', $user->id)->where('status', 'ACTIVE')->exists(), 'Bạn đang có lịch hiệu lực. Hủy lịch cũ trước khi đặt lịch mới.');
             $balance = (int) $this->circulation->balances($semester->id)->where('users.id', $user->id)->firstOrFail()->balance;
             $this->circulation->ensure($balance >= 1, 'Bạn cần ít nhất 1 point để đặt lịch nhận sách.');
             if (! $book->holder_id) {
