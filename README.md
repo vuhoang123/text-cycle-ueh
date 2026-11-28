@@ -77,16 +77,18 @@ PostgreSQL: đổi `DB_CONNECTION=pgsql` và các `DB_HOST`, `DB_PORT`, `DB_DATA
 Admin web và API `/api/v1` chạy chung một Docker service trên Render Free; PostgreSQL dùng Neon Free, ảnh và Excel dùng bucket AWS S3 riêng tư. Chọn Singapore cho cả ba. Không dùng SQLite hoặc lưu ảnh trên filesystem của Render: file ở đó mất khi service restart/spin down. Session, cache và token lưu trong PostgreSQL; ảnh và bản Excel dùng S3 qua `FILESYSTEM_DISK=s3`. AWS S3 tính phí theo sử dụng ngoài hạn mức miễn phí của tài khoản.
 
 1. Chạy `composer install` nếu dựng lại source; adapter S3 đã có trong `composer.json` / `composer.lock`. Push source lên Git repository để Render lấy code; không commit secret.
-2. Tạo Neon project Free ở AWS Singapore. Lấy PostgreSQL connection string trong Connect, đặt vào `DB_URL` kèm `sslmode=require`. Tạo bucket AWS S3 riêng tư, bật Block all public access, dùng SSE-S3. Cấp IAM user riêng quyền đọc/ghi/xóa object và liệt kê chỉ bucket đó; đặt key vào Render. Giữ `AWS_DEFAULT_REGION=ap-southeast-1`, `AWS_USE_PATH_STYLE_ENDPOINT=false`, để trống `AWS_ENDPOINT`. Nếu dùng Neon Object Storage thay thế, điền endpoint và bật path style theo [hướng dẫn Neon](https://neon.com/docs/storage/get-started).
+2. Tạo Neon project Free ở AWS Singapore. Trong Connect, tắt Connection pooling rồi lấy PostgreSQL connection string, đặt vào `DB_URL` kèm `sslmode=require`. Demo chạy migrate lúc khởi động và dùng kết nối trực tiếp với tối đa 4 Apache workers. Tạo bucket AWS S3 riêng tư, bật Block all public access, dùng SSE-S3. Cấp IAM user riêng quyền đọc/ghi/xóa object và liệt kê chỉ bucket đó; đặt key vào Render. Giữ `AWS_DEFAULT_REGION=ap-southeast-1`, `AWS_USE_PATH_STYLE_ENDPOINT=false`, để trống `AWS_ENDPOINT`. Nếu dùng Neon Object Storage thay thế, điền endpoint và bật path style theo [hướng dẫn Neon](https://neon.com/docs/storage/get-started).
 3. Trong Render, tạo Blueprint từ repository và `render.yaml`. Giữ plan **Free**, điền các ô secret theo `.env.production.example`. `APP_KEY` lấy từ `php artisan key:generate --show --no-interaction`; tạo một lần và giữ nguyên qua các lần deploy. Đặt mật khẩu Admin mới dài 12–72 byte. `APP_URL` tự lấy từ `RENDER_EXTERNAL_URL`; nếu dùng domain riêng thì đặt URL HTTPS đó vào `APP_URL`.
 4. Demo giữ `DEMO_OTP=true`, `MAIL_MAILER=array`: sinh viên dùng mã `123456`, không cần SMTP. Bất kỳ ai biết email sinh viên đang hoạt động đều có thể đăng nhập bằng mã này, vì vậy chỉ dùng dữ liệu mẫu. Challenge, hạn 5 phút, giới hạn số lần thử và dùng mã một lần vẫn được áp dụng. Admin vẫn dùng mật khẩu.
 5. Deploy. Container tự migrate, seed idempotent và cache cấu hình/route/view trước khi mở Apache. Không chạy `migrate:fresh` hoặc tự đổi `APP_KEY`. Sau lần đầu có thể đổi `SEED_DATABASE=false`; `DEMO_DATA=true` chỉ tạo dữ liệu mẫu khi bảng sách còn trống. Chưa tự chuyển dữ liệu SQLite local lên Neon.
 
 Địa chỉ sau deploy:
 
-- Admin: `https://<service>.onrender.com/login`
-- API: `https://<service>.onrender.com/api/v1`
-- Health check: `https://<service>.onrender.com/up`
+- Admin: [smart-text-cycle.onrender.com/login](https://smart-text-cycle.onrender.com/login)
+- API: `https://smart-text-cycle.onrender.com/api/v1`
+- Health check: [smart-text-cycle.onrender.com/up](https://smart-text-cycle.onrender.com/up)
+
+Admin demo dùng `admin@mail.com`; mật khẩu được tạo riêng khi deploy, lưu trong Render → Environment → `ADMIN_PASSWORD`. Bản cấu hình riêng trên máy ở `.env.production`, được Git và Docker bỏ qua. Sinh viên mẫu: `student1@st.ueh.edu.vn` đến `student6@st.ueh.edu.vn`, OTP `123456`. DB cloud là dữ liệu mẫu riêng, không phải bản sao SQLite local.
 
 Mobile: đặt `EXPO_PUBLIC_API_URL=https://<service>.onrender.com/api/v1` trong `.env.local` của project mobile rồi khởi động lại Expo. Native app không cần thêm CORS; nếu có Expo web đã publish, thêm đúng origin HTTPS vào `MOBILE_WEB_ORIGINS`, phân cách bằng dấu phẩy. Không dùng `*` và không đưa DB/bucket/SMTP key vào app.
 
