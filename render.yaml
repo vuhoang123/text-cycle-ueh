@@ -50,10 +50,8 @@ services:
         value: ap-southeast-1
       - key: AWS_BUCKET
         sync: false
-      - key: AWS_ENDPOINT
-        sync: false
       - key: AWS_USE_PATH_STYLE_ENDPOINT
-        value: "true"
+        value: "false"
       - key: ADMIN_EMAIL
         value: admin@mail.com
       - key: ADMIN_PASSWORD
@@ -62,23 +60,9 @@ services:
         value: "true"
       - key: SEED_DATABASE
         value: "true"
-      - key: MAIL_MAILER
-        value: smtp
-      - key: MAIL_SCHEME
-        value: smtp
-      - key: MAIL_HOST
-        sync: false
-      - key: MAIL_PORT
-        value: "2525"
-      - key: MAIL_REQUIRE_TLS
+      - key: DEMO_OTP
         value: "true"
-      - key: MAIL_USERNAME
-        sync: false
-      - key: MAIL_PASSWORD
-        sync: false
-      - key: MAIL_FROM_ADDRESS
-        sync: false
-      - key: MAIL_FROM_NAME
-        value: Smart Text-Cycle
+      - key: MAIL_MAILER
+        value: array
       - key: MOBILE_WEB_ORIGINS
         value: http://localhost:8081,http://127.0.0.1:8081

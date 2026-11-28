@@ -61,6 +61,19 @@ class UiFeedbackTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    public function test_production_demo_otp_requires_challenge_and_is_consumed_once_without_mail(): void
+    {
+        $this->app->instance('env', 'production');
+        config(['stc.demo_otp' => true]);
+        $result = $this->postJson('/api/v1/auth/identify', ['email' => 'student3@st.ueh.edu.vn'])->assertOk();
+        $input = ['email' => 'student3@st.ueh.edu.vn', 'code' => '123456', 'challenge' => $result->json('challenge')];
+        $this->assertTrue(Hash::check('123456', DB::table('login_codes')->value('code_hash')));
+        $this->postJson('/api/v1/auth/verify', array_replace($input, ['challenge' => str_repeat('x', 48)]))->assertUnprocessable();
+        $this->postJson('/api/v1/auth/verify', $input)->assertOk()->assertJsonPath('data.user.role', 'student');
+        $this->postJson('/api/v1/auth/verify', $input)->assertUnprocessable();
+        Mail::assertNothingSent();
+    }
+
     public function test_student_can_add_keep_remove_multiple_condition_images_with_signed_urls(): void
     {
         $this->token('student3@st.ueh.edu.vn');

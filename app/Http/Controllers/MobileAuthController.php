@@ -43,20 +43,18 @@ class MobileAuthController extends Controller
         }
         RateLimiter::hit($key, 60);
         $challenge = Str::random(48);
-        $localOtp = app()->environment('local');
+        $demoOtp = app()->environment('local') || config('stc.demo_otp');
         $user = User::where('email', $email)->where('role', 'student')->where('is_active', true)->first();
         if ($user) {
-            // ponytail: fixed OTP only for local phone tests; other environments use random OTP and email.
-            $code = $localOtp ? '123456' : (string) random_int(100000, 999999);
+            // ponytail: fixed OTP for demo data; disable DEMO_OTP and configure mail before real use.
+            $code = $demoOtp ? '123456' : (string) random_int(100000, 999999);
             $hash = Hash::make($code);
             DB::table('login_codes')->updateOrInsert(['user_id' => $user->id], [
                 'code_hash' => $hash, 'challenge_hash' => hash('sha256', $challenge),
                 'attempts' => 0, 'expires_at' => now()->addMinutes(5), 'consumed_at' => null,
             ]);
             try {
-                if ($localOtp) {
-                    // Mail::to($email)->send(new LoginCode($code));
-                } else {
+                if (! $demoOtp) {
                     Mail::to($email)->send(new LoginCode($code));
                 }
             } catch (Throwable $error) {
@@ -67,8 +65,8 @@ class MobileAuthController extends Controller
 
         return response()->json([
             'data' => ['role' => 'student'],
-            'message' => $localOtp
-                ? 'Chế độ local: dùng OTP 123456 cho tài khoản sinh viên đang hoạt động. Không gửi email.'
+            'message' => $demoOtp
+                ? 'Chế độ demo: dùng OTP 123456 cho tài khoản sinh viên đang hoạt động. Không gửi email.'
                 : 'Nếu email thuộc tài khoản sinh viên đang hoạt động, mã đăng nhập đã được gửi.',
             'challenge' => $challenge,
         ]);

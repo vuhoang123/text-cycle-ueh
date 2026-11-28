@@ -15,7 +15,7 @@ Máy hiện tại có PHP portable tại `.tools/php/` (không đưa vào Git). 
 
 ## Đăng nhập Admin
 
-- Admin đăng nhập bằng email và mật khẩu; không gửi OTP. API mobile cùng backend cấp OTP cho sinh viên: `APP_ENV=local` dùng mã `123456`, dòng gửi mail ở nhánh local đã comment. Vẫn phải yêu cầu mã trước và dùng tài khoản sinh viên đang hoạt động. Ngoài local, mã ngẫu nhiên được gửi qua mailer; cần SMTP để gửi email thật.
+- Admin đăng nhập bằng email và mật khẩu; không gửi OTP. API mobile cấp OTP `123456` khi `APP_ENV=local` hoặc `DEMO_OTP=true`, không gửi email. Vẫn phải yêu cầu mã trước, dùng challenge còn hạn và tài khoản sinh viên đang hoạt động. Tắt `DEMO_OTP` và cấu hình mail trước khi dùng dữ liệu thật.
 - Đặt `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `.env` trước khi chạy `php artisan db:seed`. Mật khẩu khởi tạo phải dài 12–72 byte, được hash khi lưu DB; không có mật khẩu mặc định trong source.
 - Seeder chỉ khởi tạo mật khẩu khi Admin chưa có mật khẩu, không đổi mật khẩu hiện có khi seed lại. Không commit `.env`.
 - Máy local hiện đã có tài khoản `admin@mail.com`; mật khẩu khởi tạo nằm ở `ADMIN_PASSWORD` trong `.env`.
@@ -74,12 +74,12 @@ PostgreSQL: đổi `DB_CONNECTION=pgsql` và các `DB_HOST`, `DB_PORT`, `DB_DATA
 
 ## Deploy demo: admin + API + DB
 
-Admin web và API `/api/v1` chạy chung một Docker service trên Render Free; PostgreSQL và bucket riêng tư dùng Neon Free, chọn Singapore cho cả hai bên. Không dùng SQLite hoặc lưu ảnh trên filesystem của Render: file ở đó mất khi service restart/spin down. Session, cache và token lưu trong PostgreSQL; ảnh và bản Excel dùng S3 qua `FILESYSTEM_DISK=s3`.
+Admin web và API `/api/v1` chạy chung một Docker service trên Render Free; PostgreSQL dùng Neon Free, ảnh và Excel dùng bucket AWS S3 riêng tư. Chọn Singapore cho cả ba. Không dùng SQLite hoặc lưu ảnh trên filesystem của Render: file ở đó mất khi service restart/spin down. Session, cache và token lưu trong PostgreSQL; ảnh và bản Excel dùng S3 qua `FILESYSTEM_DISK=s3`. AWS S3 tính phí theo sử dụng ngoài hạn mức miễn phí của tài khoản.
 
-1. Chạy `composer install` nếu dựng lại source; adapter S3 đã có trong `composer.json` / `composer.lock`. Commit source lên một Git repository riêng tư; thư mục hiện tại cần có commit và remote trước khi Render có thể lấy code.
-2. Tạo Neon project Free ở AWS Singapore. Lấy PostgreSQL connection string trong Connect, đặt vào `DB_URL` kèm `sslmode=require`. Tạo bucket `smart-text-cycle` với access **private**, lấy access key, secret key và endpoint theo [hướng dẫn Neon](https://neon.com/docs/storage/get-started). Ánh xạ `AWS_ENDPOINT_URL_S3` thành `AWS_ENDPOINT`, `AWS_REGION` thành `AWS_DEFAULT_REGION`; giữ `AWS_USE_PATH_STYLE_ENDPOINT=true`.
+1. Chạy `composer install` nếu dựng lại source; adapter S3 đã có trong `composer.json` / `composer.lock`. Push source lên Git repository để Render lấy code; không commit secret.
+2. Tạo Neon project Free ở AWS Singapore. Lấy PostgreSQL connection string trong Connect, đặt vào `DB_URL` kèm `sslmode=require`. Tạo bucket AWS S3 riêng tư, bật Block all public access, dùng SSE-S3. Cấp IAM user riêng quyền đọc/ghi/xóa object và liệt kê chỉ bucket đó; đặt key vào Render. Giữ `AWS_DEFAULT_REGION=ap-southeast-1`, `AWS_USE_PATH_STYLE_ENDPOINT=false`, để trống `AWS_ENDPOINT`. Nếu dùng Neon Object Storage thay thế, điền endpoint và bật path style theo [hướng dẫn Neon](https://neon.com/docs/storage/get-started).
 3. Trong Render, tạo Blueprint từ repository và `render.yaml`. Giữ plan **Free**, điền các ô secret theo `.env.production.example`. `APP_KEY` lấy từ `php artisan key:generate --show --no-interaction`; tạo một lần và giữ nguyên qua các lần deploy. Đặt mật khẩu Admin mới dài 12–72 byte. `APP_URL` tự lấy từ `RENDER_EXTERNAL_URL`; nếu dùng domain riêng thì đặt URL HTTPS đó vào `APP_URL`.
-4. Cấu hình SMTP có STARTTLS trên port **2525** (ví dụ Brevo) và sender đã xác minh. Render Free chặn SMTP 25/465/587. Production sử dụng OTP ngẫu nhiên gửi email; mã `123456` chỉ dùng local. Chưa có SMTP thì chưa thể đăng nhập sinh viên.
+4. Demo giữ `DEMO_OTP=true`, `MAIL_MAILER=array`: sinh viên dùng mã `123456`, không cần SMTP. Bất kỳ ai biết email sinh viên đang hoạt động đều có thể đăng nhập bằng mã này, vì vậy chỉ dùng dữ liệu mẫu. Challenge, hạn 5 phút, giới hạn số lần thử và dùng mã một lần vẫn được áp dụng. Admin vẫn dùng mật khẩu.
 5. Deploy. Container tự migrate, seed idempotent và cache cấu hình/route/view trước khi mở Apache. Không chạy `migrate:fresh` hoặc tự đổi `APP_KEY`. Sau lần đầu có thể đổi `SEED_DATABASE=false`; `DEMO_DATA=true` chỉ tạo dữ liệu mẫu khi bảng sách còn trống. Chưa tự chuyển dữ liệu SQLite local lên Neon.
 
 Địa chỉ sau deploy:
