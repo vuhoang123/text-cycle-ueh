@@ -228,6 +228,7 @@ class MobileController extends Controller
             return DB::table('reservations')->insertGetId([
                 'book_id' => $id, 'user_id' => $user->id, 'semester_id' => $semester->id, 'starts_at' => $start, 'ends_at' => $end,
                 'expires_at' => $end->addMinutes(30), 'cost' => 1, 'pickup_location' => $book->holder_id ? $book->handover_campus : $book->hub_name,
+                'pickup_details' => json_encode(Circulation::pickupDetails($book), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
                 'status' => 'ACTIVE', 'created_at' => now(), 'updated_at' => now(),
             ]);
         }, 3);
@@ -361,10 +362,11 @@ class MobileController extends Controller
             $rows = $this->circulation->balances($semester->id)
                 ->selectSub(DB::table('books')->selectRaw('COUNT(*)')->whereColumn('books.holder_id', 'users.id'), 'holding_count')
                 ->when($input['q'] ?? null, fn (Builder $query, string $term) => $query->where(fn (Builder $query) => $query->whereRaw('LOWER(users.name) LIKE ?', ['%'.mb_strtolower($term).'%'])->orWhere('student_code', 'like', '%'.$term.'%')))
-                ->orderBy('users.name')->get()->map(fn (object $student): array => [
-                    'id' => $student->id, 'name' => $student->name, 'email' => $student->email, 'student_code' => $student->student_code,
-                    'contact' => $student->contact, 'is_active' => (bool) $student->is_active, 'balance' => (int) $student->balance, 'holding_count' => (int) $student->holding_count,
-                ]);
+                ->get();
+            $rows = User::sortByGivenName($rows)->map(fn (object $student): array => [
+                'id' => $student->id, 'name' => $student->name, 'email' => $student->email, 'student_code' => $student->student_code,
+                'contact' => $student->contact, 'is_active' => (bool) $student->is_active, 'balance' => (int) $student->balance, 'holding_count' => (int) $student->holding_count,
+            ]);
         } elseif ($section === 'hubs') {
             $rows = DB::table('hubs')->when($input['q'] ?? null, fn (Builder $query, string $term) => $query->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($term).'%']))->orderBy('name')->get();
         } else {

@@ -177,4 +177,42 @@ class UiFeedbackTest extends TestCase
         $this->assertDatabaseCount('point_transactions', $count);
         $this->assertSame($holders, DB::table('books')->orderBy('id')->pluck('holder_id', 'id')->all());
     }
+
+    public function test_student_names_use_vietnamese_given_name_order_before_pagination(): void
+    {
+        User::where('role', 'student')->update(['name' => 'Nguyễn Z']);
+        $names = ['An', 'Anh', 'Ánh', 'Bảo', 'Bình', 'Châu', 'Dũng', 'Đức', 'Giang', 'Hà', 'Hằng', 'Huy', 'Khánh', 'Lan'];
+        foreach (array_reverse($names) as $name) {
+            User::factory()->create(['name' => 'Võ '.$name, 'role' => 'student']);
+        }
+        $this->actingAs(User::where('role', 'admin')->firstOrFail());
+        $this->get(route('admin.students'))->assertOk()->assertViewHas('students', fn ($students) => $students->pluck('name')->all() === array_map(fn ($name) => 'Võ '.$name, array_slice($names, 0, 12)));
+        $this->get(route('admin.students', ['page' => 2]))->assertOk()->assertViewHas('students', fn ($students) => $students->getCollection()->take(2)->pluck('name')->all() === ['Võ Khánh', 'Võ Lan']);
+    }
+
+    public function test_archive_saves_long_reason_without_bypassing_circulation_guards(): void
+    {
+        $this->actingAs(User::where('role', 'admin')->firstOrFail());
+        $book = DB::table('books')->where('status', 'ACTIVE')->whereNull('holder_id')->whereNotIn('id', DB::table('reservations')->where('status', 'ACTIVE')->select('book_id'))->firstOrFail();
+        $this->post(route('admin.books.action', [$book->id, 'archive']))->assertSessionHasErrors('reason');
+        $reason = str_repeat('Sách hỏng.', 50);
+        $this->post(route('admin.books.action', [$book->id, 'archive']), ['reason' => $reason])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('books', ['id' => $book->id, 'status' => 'ARCHIVED', 'is_lendable' => false]);
+        $this->assertDatabaseHas('book_events', ['book_id' => $book->id, 'description' => 'Ngừng lưu thông: '.$reason]);
+        $held = DB::table('books')->whereNotNull('holder_id')->firstOrFail();
+        $this->post(route('admin.books.action', [$held->id, 'archive']), ['reason' => $reason])->assertSessionHasErrors('action');
+        $this->assertDatabaseHas('books', ['id' => $held->id, 'status' => $held->status]);
+    }
+
+    public function test_contributor_search_keeps_student_validation_and_applied_book_lock(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $this->actingAs($admin)->get(route('admin.books'))->assertOk()->assertSee('data-searchable-select', false);
+        $input = ['title' => 'Sách tại quầy', 'condition' => 'Tốt'];
+        $this->post(route('admin.books.store'), $input + ['contributor_id' => $admin->id])->assertSessionHasErrors('contributor_id');
+        $book = DB::table('books')->whereNotNull('applied_at')->whereNotNull('contributor_id')->firstOrFail();
+        $this->get(route('admin.book', $book->id))->assertOk()->assertSee('data-searchable-select disabled', false);
+        $this->put(route('admin.books.update', $book->id), $input + ['contributor_id' => null])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('books', ['id' => $book->id, 'contributor_id' => $book->contributor_id]);
+    }
 }

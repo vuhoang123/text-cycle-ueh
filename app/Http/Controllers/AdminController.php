@@ -13,6 +13,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -45,14 +46,14 @@ class AdminController extends Controller
             ->when(($input['qr'] ?? null) === 'applied', fn ($q) => $q->whereNotNull('books.applied_at'))
             ->orderByDesc('books.id')->paginate(12)->withQueryString();
 
-        return $this->page('books', ['books' => $books, 'counts' => DB::table('books')->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status'), 'students' => User::where('role', 'student')->orderBy('name')->get()]);
+        return $this->page('books', ['books' => $books, 'counts' => DB::table('books')->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status'), 'students' => User::sortByGivenName(User::where('role', 'student')->get())]);
     }
 
     public function book(int $id): View
     {
         return $this->page('book', [
             'book' => DB::table('books')->where('id', $id)->firstOrFail(),
-            'students' => User::where('role', 'student')->orderBy('name')->get(),
+            'students' => User::sortByGivenName(User::where('role', 'student')->get()),
             'hubs' => DB::table('hubs')->where('is_active', true)->get(),
             'events' => DB::table('book_events')->leftJoin('users', 'book_events.actor_id', '=', 'users.id')->where('book_id', $id)->select('book_events.*', 'users.name as actor')->orderByDesc('book_events.id')->get(),
         ]);
@@ -106,7 +107,7 @@ class AdminController extends Controller
 
     public function bookAction(Request $request, int $id, string $action): RedirectResponse|JsonResponse
     {
-        $data = $request->validate(['reason' => 'nullable|string|max:1000', 'hub_id' => 'nullable|integer|exists:hubs,id', 'confirmed' => 'nullable|accepted']);
+        $data = $request->validate(['reason' => [Rule::requiredIf($action === 'archive' && ! $request->expectsJson()), 'nullable', 'string', 'max:1000'], 'hub_id' => 'nullable|integer|exists:hubs,id', 'confirmed' => 'nullable|accepted']);
         $this->circulation->bookAction($id, $action, $data);
 
         return $request->expectsJson() ? response()->json(['message' => 'Đã cập nhật sách.']) : back()->with('status', 'Đã cập nhật sách.');
@@ -152,7 +153,11 @@ class AdminController extends Controller
         $students = $this->circulation->balances($this->circulation->semester()->id)
             ->selectSub(DB::table('books')->selectRaw('COUNT(*)')->whereColumn('holder_id', 'users.id'), 'holding')
             ->when($request->q, fn ($q, $term) => $q->where(fn ($q) => $q->whereRaw('LOWER(users.name) LIKE ?', ['%'.mb_strtolower($term).'%'])->orWhere('student_code', 'like', '%'.$term.'%')))
-            ->orderBy('users.name')->paginate(12)->withQueryString();
+            ->get();
+        // ponytail: demo sorts in memory; use an indexed Vietnamese given-name column when the student roster grows.
+        $ordered = User::sortByGivenName($students);
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $students = new LengthAwarePaginator($ordered->forPage($page, 12)->values(), $ordered->count(), 12, $page, ['path' => $request->url(), 'query' => $request->query()]);
         $ids = collect($students->items())->pluck('id');
         $holding = DB::table('books')->select('books.*')->selectSub(DB::table('reservations')->select('updated_at')
             ->whereColumn('book_id', 'books.id')->whereColumn('user_id', 'books.holder_id')->where('status', 'COMPLETED')->orderByDesc('id')->limit(1), 'received_at')
@@ -235,8 +240,13 @@ class AdminController extends Controller
             'location' => 'nullable|string|max:255',
         ]);
         $this->circulation->expire();
-        $query = DB::table('reservations')->join('books', 'reservations.book_id', '=', 'books.id')->join('users', 'reservations.user_id', '=', 'users.id')
-            ->select('reservations.*', 'books.code', 'books.title', 'users.name', 'users.student_code')
+        $baseQuery = DB::table('reservations')->join('books', 'reservations.book_id', '=', 'books.id')->join('users', 'reservations.user_id', '=', 'users.id')
+            ->leftJoin('users as holder', 'books.holder_id', '=', 'holder.id')->leftJoin('hubs', 'books.hub_id', '=', 'hubs.id')
+            ->leftJoin('users as canceller', 'reservations.cancelled_by', '=', 'canceller.id')
+            ->select('reservations.*', 'books.code', 'books.title', 'books.author', 'books.cover_path', 'users.name', 'users.student_code', 'users.contact',
+                'holder.name as holder_name', 'holder.contact as holder_contact', 'hubs.name as hub_name', 'hubs.contact as hub_contact',
+                'canceller.name as cancelled_by_name', 'canceller.role as cancelled_by_role');
+        $query = (clone $baseQuery)
             ->when($input['status'] ?? null, fn ($q, $value) => $q->where('reservations.status', $value))
             ->when($input['q'] ?? null, fn ($q, $value) => $q->where(fn ($q) => $q->whereRaw('LOWER(books.title) LIKE ?', ['%'.mb_strtolower($value).'%'])->orWhereRaw('LOWER(books.code) LIKE ?', ['%'.mb_strtolower($value).'%'])))
             ->when($input['location'] ?? null, fn ($q, $value) => $q->where('reservations.pickup_location', $value))
@@ -244,20 +254,34 @@ class AdminController extends Controller
             ->when($input['to'] ?? null, fn ($q, $value) => $q->where('reservations.starts_at', '<', CarbonImmutable::parse($value, 'Asia/Ho_Chi_Minh')->addDay()->startOfDay()->utc()));
         $counts = (clone $query)->select('reservations.status')->selectRaw('COUNT(*) AS total')->groupBy('reservations.status')->pluck('total', 'status');
         $reservations = $query->orderByDesc('reservations.id')->paginate(12)->withQueryString();
+        $details = collect($reservations->items());
+        $selected = session('open_reservation');
+        if (! $selected && preg_match('/^cancel-([1-9][0-9]*)$/', (string) old('_dialog'), $matches)) {
+            $selected = $matches[1];
+        }
+        if ($selected) {
+            $selectedReservation = (clone $baseQuery)->where('reservations.id', $selected)->first();
+            if ($selectedReservation && ! $details->contains('id', $selected)) {
+                $details = $details->push($selectedReservation);
+            }
+        }
+        $details->each(function (object $reservation): void {
+            $reservation->pickup = $reservation->pickup_details ? json_decode($reservation->pickup_details, true, flags: JSON_THROW_ON_ERROR) : ($reservation->status === 'ACTIVE' ? Circulation::pickupDetails($reservation) : []);
+        });
         $locations = DB::table('reservations')->distinct()->orderBy('pickup_location')->pluck('pickup_location');
 
-        return $this->page('reservations', compact('reservations', 'locations', 'counts'));
+        return $this->page('reservations', compact('reservations', 'details', 'locations', 'counts'));
     }
 
     public function cancelReservation(Request $request, int $id): RedirectResponse|JsonResponse
     {
-        $data = $request->validate(['category' => 'required|in:request,hub_closed,book_unavailable,other', 'reason' => 'required|string|max:1000']);
+        $data = $request->validate(['category' => 'required|in:request,hub_closed,book_unavailable,unreachable,other', 'reason' => 'required|string|max:1000']);
         $stop = in_array($data['category'], ['hub_closed', 'book_unavailable']);
-        $this->circulation->cancel($id, $data['reason'], $stop);
+        $this->circulation->cancel($id, $data['reason'], $stop, $data['category']);
 
         $message = $stop ? 'Đã hủy lịch và tạm khóa cuốn này khỏi nhận đặt mới. Không trừ point.' : 'Đã hủy lịch, không trừ point. Điều kiện nhận đặt được kiểm tra lại.';
 
-        return $request->expectsJson() ? response()->json(['message' => $message]) : back()->with('status', $message);
+        return $request->expectsJson() ? response()->json(['message' => $message]) : back()->with('status', $message)->with('open_reservation', $id);
     }
 
     public function points(): View

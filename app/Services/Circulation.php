@@ -91,19 +91,31 @@ class Circulation
                 'approve' => 'Đã duyệt, chờ dán QR', 'reject' => 'Từ chối: '.$data['reason'],
                 'apply' => 'Đã đối chiếu sách thật và dán QR tại '.$hub->name,
                 'receive' => 'Đã nhập kho tại '.$hub->name.'; không cộng hoặc hoàn point',
-                default => 'Ngừng lưu thông',
+                default => 'Ngừng lưu thông'.(! empty($data['reason']) ? ': '.$data['reason'] : ''),
             });
         }, 3);
     }
 
-    public function cancel(int $id, string $reason, bool $stopLending): void
+    /** @return array{holder_name: ?string, holder_contact: ?string, hub_name: ?string, hub_contact: ?string} */
+    public static function pickupDetails(object $book): array
     {
-        DB::transaction(function () use ($id, $reason, $stopLending) {
+        return ['holder_name' => $book->holder_name, 'holder_contact' => $book->holder_contact, 'hub_name' => $book->hub_name, 'hub_contact' => $book->hub_contact];
+    }
+
+    public function cancel(int $id, string $reason, bool $stopLending, string $category = 'request'): void
+    {
+        DB::transaction(function () use ($id, $reason, $stopLending, $category) {
             $this->semester(true);
             $this->expire();
             $reservation = DB::table('reservations')->where('id', $id)->lockForUpdate()->firstOrFail();
             $this->ensure($reservation->status === 'ACTIVE', 'Lịch này không còn hiệu lực.');
-            DB::table('reservations')->where('id', $id)->update(['status' => 'CANCELLED', 'cancellation_reason' => $reason, 'updated_at' => now()]);
+            $book = DB::table('books')->leftJoin('users as holder', 'books.holder_id', '=', 'holder.id')->leftJoin('hubs', 'books.hub_id', '=', 'hubs.id')
+                ->where('books.id', $reservation->book_id)->select('holder.name as holder_name', 'holder.contact as holder_contact', 'hubs.name as hub_name', 'hubs.contact as hub_contact')->firstOrFail();
+            DB::table('reservations')->where('id', $id)->update([
+                'status' => 'CANCELLED', 'cancellation_reason' => $reason, 'cancellation_category' => $category,
+                'cancelled_by' => Auth::id(), 'cancelled_at' => now(), 'updated_at' => now(),
+                'pickup_details' => $reservation->pickup_details ?? json_encode(self::pickupDetails($book), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ]);
             if ($stopLending) {
                 DB::table('books')->where('id', $reservation->book_id)->update(['is_lendable' => false, 'updated_at' => now()]);
             }

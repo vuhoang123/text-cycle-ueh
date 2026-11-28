@@ -181,6 +181,9 @@ class MobileTest extends TestCase
         $count = DB::table('point_transactions')->count();
         $id = $this->reserve();
         $book = $this->availableBook();
+        $pickup = DB::table('reservations')->where('id', $id)->value('pickup_details');
+        $this->assertSame(DB::table('hubs')->where('id', $book->hub_id)->value('contact'), json_decode($pickup, true)['hub_contact']);
+        DB::table('hubs')->where('id', $book->hub_id)->update(['contact' => 'Liên hệ mới']);
         $start = now('Asia/Ho_Chi_Minh')->addDay()->setTime(10, 0);
         $input = ['starts_at' => $start->toIso8601String(), 'ends_at' => $start->addHour()->toIso8601String()];
         $this->postJson('/api/v1/books/'.$book->id.'/reservations', $input)->assertUnprocessable();
@@ -188,7 +191,8 @@ class MobileTest extends TestCase
         $this->withToken($this->bearer($other))->postJson('/api/v1/books/'.$book->id.'/reservations', $input)->assertUnprocessable();
         $this->postJson('/api/v1/reservations/'.$id.'/cancel')->assertNotFound();
         $this->withToken($this->bearer($this->student))->postJson('/api/v1/reservations/'.$id.'/cancel')->assertOk();
-        $this->assertDatabaseHas('reservations', ['id' => $id, 'status' => 'CANCELLED']);
+        $this->assertDatabaseHas('reservations', ['id' => $id, 'status' => 'CANCELLED', 'cancellation_category' => 'request', 'cancelled_by' => $this->student->id]);
+        $this->assertSame($pickup, DB::table('reservations')->where('id', $id)->value('pickup_details'));
         $this->assertDatabaseCount('point_transactions', $count);
     }
 

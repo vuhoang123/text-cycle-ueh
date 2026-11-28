@@ -21,7 +21,7 @@ let pendingSubmission;
 document.addEventListener('submit', (event) => {
     const form = event.target;
     if (form.method.toLowerCase() === 'dialog' || form.method.toLowerCase() === 'get') return;
-    if (!approvedForms.has(form) && confirmation) {
+    if (!form.hasAttribute('data-confirmation-form') && !approvedForms.has(form) && confirmation) {
         event.preventDefault();
         pendingSubmission = { form, submitter: event.submitter };
         const label = event.submitter?.textContent.trim() || 'Lưu thay đổi';
@@ -89,5 +89,105 @@ window.addEventListener('pageshow', () => {
         button.textContent = button.dataset.label;
         delete button.dataset.label;
     });
+});
+document.querySelectorAll('select[data-searchable-select]').forEach((select, index) => {
+    const wrapper = document.createElement('span');
+    const input = document.createElement('input');
+    const list = document.createElement('ul');
+    const options = [...select.options];
+    let matches = options;
+    let activeIndex = -1;
+    wrapper.className = 'searchable-select';
+    input.type = 'text';
+    input.id = `searchable-select-${index}`;
+    input.autocomplete = 'off';
+    input.placeholder = 'Chọn hoặc tìm sinh viên...';
+    input.disabled = select.disabled;
+    input.setAttribute('aria-label', select.closest('label').firstChild.textContent.trim());
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-expanded', 'false');
+    list.id = `${input.id}-options`;
+    list.className = 'searchable-options';
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', 'Người đóng góp');
+    list.hidden = true;
+    input.setAttribute('aria-controls', list.id);
+    const normalize = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLocaleLowerCase('vi-VN');
+    const close = () => {
+        list.hidden = true;
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+        activeIndex = -1;
+    };
+    const reset = () => {
+        input.value = select.value ? select.selectedOptions[0].text : '';
+        input.setCustomValidity('');
+    };
+    const choose = (option) => {
+        select.value = option.value;
+        reset();
+        close();
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const show = () => {
+        const exact = options.some((option) => option.text === input.value);
+        matches = options.filter((option) => exact || normalize(option.text).includes(normalize(input.value)));
+        activeIndex = -1;
+        input.removeAttribute('aria-activedescendant');
+        list.replaceChildren();
+        matches.forEach((option, optionIndex) => {
+            const item = document.createElement('li');
+            item.id = `${list.id}-${optionIndex}`;
+            item.setAttribute('role', 'option');
+            item.setAttribute('aria-selected', String(option.value === select.value));
+            item.textContent = option.text;
+            item.addEventListener('pointerdown', (event) => event.preventDefault());
+            item.addEventListener('click', (event) => { event.preventDefault(); choose(option); });
+            list.append(item);
+        });
+        if (!matches.length) {
+            const empty = document.createElement('li');
+            empty.setAttribute('role', 'option');
+            empty.setAttribute('aria-disabled', 'true');
+            empty.textContent = 'Không tìm thấy sinh viên';
+            list.append(empty);
+        }
+        list.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+    };
+    input.addEventListener('focus', () => { input.select(); show(); });
+    input.addEventListener('click', show);
+    input.addEventListener('input', () => {
+        const option = options.find((option) => option.text === input.value);
+        select.value = option?.value || '';
+        input.setCustomValidity(input.value && !option ? 'Chọn sinh viên trong danh sách hoặc xóa nội dung để không gắn sinh viên.' : '');
+        show();
+    });
+    input.addEventListener('blur', close);
+    input.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !list.hidden) {
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+        } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            if (list.hidden) show();
+            if (!matches.length) return;
+            activeIndex = activeIndex < 0 ? (event.key === 'ArrowDown' ? 0 : matches.length - 1) : (activeIndex + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
+            [...list.children].forEach((item, index) => item.classList.toggle('is-active', index === activeIndex));
+            input.setAttribute('aria-activedescendant', list.children[activeIndex].id);
+            list.children[activeIndex].scrollIntoView({ block: 'nearest' });
+        } else if (event.key === 'Enter' && !list.hidden) {
+            event.preventDefault();
+            if (matches.length) choose(matches[activeIndex < 0 ? 0 : activeIndex]);
+        }
+    });
+    select.form?.addEventListener('reset', () => setTimeout(() => { reset(); close(); }));
+    select.closest('label').htmlFor = input.id;
+    wrapper.append(input, list);
+    select.before(wrapper);
+    select.hidden = true;
+    reset();
 });
 document.getElementById(document.body.dataset.openDialog)?.showModal();

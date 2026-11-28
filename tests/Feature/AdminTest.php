@@ -304,9 +304,15 @@ class AdminTest extends TestCase
         $reservation = DB::table('reservations')->where('status', 'ACTIVE')->first();
         $sum = DB::table('point_transactions')->sum('amount');
         $this->actingAs($this->admin)->post(route('admin.reservations.cancel', $reservation->id), ['category' => 'hub_closed', 'reason' => 'Hub nghỉ đột xuất'])->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('reservations', ['id' => $reservation->id, 'status' => 'CANCELLED']);
+        $this->assertDatabaseHas('reservations', ['id' => $reservation->id, 'status' => 'CANCELLED', 'cancellation_category' => 'hub_closed', 'cancelled_by' => $this->admin->id]);
+        $cancelled = DB::table('reservations')->find($reservation->id);
+        $this->assertNotNull($cancelled->cancelled_at);
+        $this->assertNotEmpty(json_decode($cancelled->pickup_details, true)['hub_name']);
         $this->assertDatabaseHas('books', ['id' => $reservation->book_id, 'is_lendable' => false]);
         $this->assertEquals($sum, DB::table('point_transactions')->sum('amount'));
+        $this->get(route('admin.reservations', ['status' => 'ACTIVE']))->assertOk()
+            ->assertSee('reservation-'.$reservation->id, false)->assertSee('Chi tiết lịch')
+            ->assertSee('Hub nghỉ đột xuất')->assertSee('Chưa gửi');
     }
 
     public function test_expiration_is_checked_without_scheduler(): void
