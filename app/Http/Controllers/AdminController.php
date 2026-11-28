@@ -265,8 +265,18 @@ class AdminController extends Controller
                 $details = $details->push($selectedReservation);
             }
         }
-        $details->each(function (object $reservation): void {
+        $legacyEvents = DB::table('book_events')->leftJoin('users', 'book_events.actor_id', '=', 'users.id')
+            ->whereIn('book_events.book_id', $details->where('status', 'CANCELLED')->whereNull('cancelled_at')->pluck('book_id'))
+            ->where('book_events.description', 'like', 'Hủy lịch #%')
+            ->select('book_events.*', 'users.name as actor_name', 'users.role as actor_role')->orderByDesc('book_events.id')->get();
+        $details->each(function (object $reservation) use ($legacyEvents): void {
             $reservation->pickup = $reservation->pickup_details ? json_decode($reservation->pickup_details, true, flags: JSON_THROW_ON_ERROR) : ($reservation->status === 'ACTIVE' ? Circulation::pickupDetails($reservation) : []);
+            if ($reservation->status === 'CANCELLED' && ! $reservation->cancelled_at) {
+                $event = $legacyEvents->first(fn (object $event): bool => (int) $event->book_id === (int) $reservation->book_id && Str::startsWith($event->description, 'Hủy lịch #'.$reservation->id.': '));
+                $reservation->cancelled_at = $event?->created_at;
+                $reservation->cancelled_by_name = $event?->actor_name;
+                $reservation->cancelled_by_role = $event?->actor_role;
+            }
         });
         $locations = DB::table('reservations')->distinct()->orderBy('pickup_location')->pluck('pickup_location');
 

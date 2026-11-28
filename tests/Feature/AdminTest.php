@@ -313,6 +313,8 @@ class AdminTest extends TestCase
         $this->get(route('admin.reservations', ['status' => 'ACTIVE']))->assertOk()
             ->assertSee('reservation-'.$reservation->id, false)->assertSee('Chi tiết lịch')
             ->assertSee('Hub nghỉ đột xuất')->assertSee('Chưa gửi');
+        DB::table('reservations')->where('id', $reservation->id)->update(['cancelled_by' => null, 'cancelled_at' => null]);
+        $this->get(route('admin.reservations'))->assertOk()->assertViewHas('details', fn ($details) => $details->firstWhere('id', $reservation->id)->cancelled_by_name === $this->admin->name && $details->firstWhere('id', $reservation->id)->cancelled_at !== null);
     }
 
     public function test_expiration_is_checked_without_scheduler(): void
