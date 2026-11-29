@@ -221,9 +221,10 @@ class MobileController extends Controller
             $this->circulation->ensure(! $book->reservation_id, 'Sách đã có lịch nhận hiệu lực.');
             $balance = (int) $this->circulation->balances($semester->id)->where('users.id', $user->id)->firstOrFail()->balance;
             $this->circulation->ensure($balance >= 1, 'Bạn cần ít nhất 1 point để đặt lịch nhận sách.');
-            if (! $book->holder_id) {
-                $this->circulation->ensure($localStart->format('H:i') >= $book->hub_opens_at && $localEnd->format('H:i') <= $book->hub_closes_at, 'Khoảng giờ hẹn phải nằm trong giờ hoạt động của hub.');
-            }
+            $opensAt = $book->holder_id ? $book->handover_opens_at : $book->hub_opens_at;
+            $closesAt = $book->holder_id ? $book->handover_closes_at : $book->hub_closes_at;
+            $this->circulation->ensure((bool) ($opensAt && $closesAt), 'Nơi nhận chưa cập nhật khung giờ nhận sách.');
+            $this->circulation->ensure($localStart->format('H:i:s.u') >= $opensAt.':00.000000' && $localEnd->format('H:i:s.u') <= $closesAt.':00.000000', 'Khoảng giờ hẹn phải nằm trong giờ nhận sách: '.$opensAt.'–'.$closesAt.' hằng ngày (giờ Việt Nam).');
 
             return DB::table('reservations')->insertGetId([
                 'book_id' => $id, 'user_id' => $user->id, 'semester_id' => $semester->id, 'starts_at' => $start, 'ends_at' => $end,
@@ -251,18 +252,22 @@ class MobileController extends Controller
         $input = $request->validate([
             'available' => 'required|boolean', 'campus' => ['nullable', 'required_if:available,1,true', Rule::in(config('stc.campuses'))],
             'contact' => 'nullable|required_if:available,1,true|string|max:255',
+            'handover_opens_at' => 'nullable|required_if:available,1,true|date_format:H:i',
+            'handover_closes_at' => 'nullable|required_if:available,1,true|date_format:H:i|after:handover_opens_at',
         ]);
         DB::transaction(function () use ($id, $user, $input): void {
             $this->circulation->semester(true);
             $this->circulation->expire();
             $book = DB::table('books')->where('id', $id)->where('holder_id', $user->id)->lockForUpdate()->firstOrFail();
             $this->circulation->ensure($book->status === 'ACTIVE' && (bool) $book->applied_at, 'Cuốn này chưa được tiếp nhận.');
-            $this->circulation->ensure(! DB::table('reservations')->where('book_id', $id)->where('status', 'ACTIVE')->exists(), 'Sách đang có lịch nhận. Xử lý lịch trước khi đổi nơi hoặc tắt cho mượn.');
+            $this->circulation->ensure(! DB::table('reservations')->where('book_id', $id)->where('status', 'ACTIVE')->exists(), 'Sách đang có lịch nhận. Xử lý lịch trước khi đổi nơi, đổi giờ hoặc tắt cho mượn.');
             if ($input['available']) {
                 DB::table('users')->where('id', $user->id)->update(['contact' => $input['contact'], 'updated_at' => now()]);
             }
             DB::table('books')->where('id', $id)->update([
                 'is_lendable' => $input['available'], 'handover_campus' => $input['available'] ? $input['campus'] : null, 'updated_at' => now(),
+                'handover_opens_at' => $input['available'] ? $input['handover_opens_at'] : $book->handover_opens_at,
+                'handover_closes_at' => $input['available'] ? $input['handover_closes_at'] : $book->handover_closes_at,
             ]);
             $this->circulation->event($id, $input['available'] ? 'Người giữ mở cho mượn tiếp' : 'Người giữ tắt cho mượn tiếp');
         }, 3);
@@ -342,7 +347,7 @@ class MobileController extends Controller
                 'user_id' => $user->id, 'semester_id' => $semester->id, 'book_id' => $book->id, 'event_key' => 'receipt:'.$id,
                 'amount' => -$reservation->cost, 'description' => 'Nhận mượn sách thành công', 'created_at' => now(),
             ]);
-            DB::table('books')->where('id', $book->id)->update(['holder_id' => $user->id, 'hub_id' => null, 'handover_campus' => null, 'is_lendable' => false, 'updated_at' => now()]);
+            DB::table('books')->where('id', $book->id)->update(['holder_id' => $user->id, 'hub_id' => null, 'handover_campus' => null, 'handover_opens_at' => null, 'handover_closes_at' => null, 'is_lendable' => false, 'updated_at' => now()]);
             DB::table('reservations')->where('id', $id)->update(['status' => 'COMPLETED', 'updated_at' => now()]);
             DB::table('semesters')->where('id', $semester->id)->increment('revision');
             $this->circulation->event($book->id, 'Đã bàn giao theo lịch #'.$id.'; trừ '.$reservation->cost.' point');

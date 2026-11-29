@@ -278,13 +278,28 @@ class MobileTest extends TestCase
         $book = DB::table('books')->where('holder_id', $this->student->id)->firstOrFail();
         $this->withToken($this->bearer($this->student));
         $this->postJson('/api/v1/books/'.$book->id.'/lending', ['available' => true])->assertUnprocessable();
-        $this->postJson('/api/v1/books/'.$book->id.'/lending', ['available' => true, 'campus' => 'Cơ sở N', 'contact' => 'Zalo 0900000000'])->assertOk();
-        $this->getJson('/api/v1/books?location=student')->assertOk()->assertJsonPath('data.0.id', $book->id);
+        $lending = ['available' => true, 'campus' => 'Cơ sở N', 'contact' => 'Zalo 0900000000', 'handover_opens_at' => '09:00', 'handover_closes_at' => '11:00'];
+        $this->postJson('/api/v1/books/'.$book->id.'/lending', array_diff_key($lending, ['handover_opens_at' => true]))->assertUnprocessable();
+        $this->postJson('/api/v1/books/'.$book->id.'/lending', array_replace($lending, ['handover_closes_at' => '08:00']))->assertUnprocessable();
+        $this->postJson('/api/v1/books/'.$book->id.'/lending', $lending)->assertOk();
+        $this->getJson('/api/v1/books?location=student')->assertOk()->assertJsonPath('data.0.id', $book->id)->assertJsonPath('data.0.location.opens_at', '09:00')->assertJsonPath('data.0.location.closes_at', '11:00');
         $other = User::where('email', 'student6@st.ueh.edu.vn')->firstOrFail();
         $this->withToken($this->bearer($other))->postJson('/api/v1/books/'.$book->id.'/lending', ['available' => false])->assertNotFound();
-        $start = now('Asia/Ho_Chi_Minh')->addDay()->setTime(10, 0);
-        $this->postJson('/api/v1/books/'.$book->id.'/reservations', ['starts_at' => $start->toIso8601String(), 'ends_at' => $start->addHour()->toIso8601String()])->assertCreated();
+        $start = now('Asia/Ho_Chi_Minh')->addDay()->setTime(9, 0)->toImmutable();
+        $end = $start->addHours(2);
+        $this->postJson('/api/v1/books/'.$book->id.'/reservations', ['starts_at' => $start->subSecond()->toIso8601String(), 'ends_at' => $end->toIso8601String()])->assertUnprocessable();
+        $this->postJson('/api/v1/books/'.$book->id.'/reservations', ['starts_at' => $start->toIso8601String(), 'ends_at' => $end->addSecond()->toIso8601String()])->assertUnprocessable();
+        $reservationId = $this->postJson('/api/v1/books/'.$book->id.'/reservations', ['starts_at' => $start->toIso8601String(), 'ends_at' => $end->toIso8601String()])->assertCreated()->json('data.id');
         $this->withToken($this->bearer($this->student))->postJson('/api/v1/books/'.$book->id.'/lending', ['available' => false])->assertUnprocessable();
+        $this->postJson('/api/v1/books/'.$book->id.'/lending', array_replace($lending, ['handover_opens_at' => '10:00']))->assertUnprocessable();
+        $this->withToken($this->bearer($other))->postJson('/api/v1/receipts/'.$reservationId.'/confirm', ['code' => $book->code, 'confirmed' => true])->assertOk();
+        $this->assertDatabaseHas('books', ['id' => $book->id, 'holder_id' => $other->id, 'handover_opens_at' => null, 'handover_closes_at' => null]);
+        $this->postJson('/api/v1/books/'.$book->id.'/lending', $lending)->assertOk();
+        $this->withToken($this->bearer($this->student))->postJson('/api/v1/books/'.$book->id.'/lending', $lending)->assertNotFound();
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $this->withToken($this->bearer($admin))->postJson('/api/v1/admin/books/'.$book->id.'/actions/receive', ['hub_id' => 1, 'confirmed' => true])->assertOk();
+        $this->assertDatabaseHas('books', ['id' => $book->id, 'holder_id' => null, 'hub_id' => 1, 'handover_opens_at' => null, 'handover_closes_at' => null]);
+        $this->getJson('/api/v1/books/'.$book->id)->assertOk()->assertJsonPath('data.location.opens_at', '08:00');
     }
 
     public function test_admin_mobile_reuses_review_qr_hub_and_student_writes_as_json(): void

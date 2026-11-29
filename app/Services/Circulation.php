@@ -65,7 +65,7 @@ class Circulation
                 $this->ensure($book->status === 'APPROVED_AWAITING_QR' && (bool) $book->qr_token, 'Cần duyệt và tạo QR trước khi xác nhận đã dán.');
                 $hub = DB::table('hubs')->where('id', $data['hub_id'] ?? 0)->where('is_active', true)->first();
                 $this->ensure((bool) $hub && ! empty($data['confirmed']), 'Chọn hub đang bật và xác nhận đã đối chiếu sách thật.');
-                $updates += ['status' => 'ACTIVE', 'applied_at' => now(), 'hub_id' => $hub->id, 'holder_id' => null, 'handover_campus' => null, 'is_lendable' => true];
+                $updates += ['status' => 'ACTIVE', 'applied_at' => now(), 'hub_id' => $hub->id, 'holder_id' => null, 'handover_campus' => null, 'handover_opens_at' => null, 'handover_closes_at' => null, 'is_lendable' => true];
                 if ($book->contributor_id) {
                     DB::table('point_transactions')->insert([
                         'user_id' => $book->contributor_id, 'semester_id' => $semester->id, 'book_id' => $id,
@@ -79,7 +79,7 @@ class Circulation
                 $this->ensure(! DB::table('reservations')->where('book_id', $id)->where('status', 'ACTIVE')->exists(), 'Xử lý lịch nhận hiệu lực trước khi nhập kho.');
                 $hub = DB::table('hubs')->where('id', $data['hub_id'] ?? 0)->where('is_active', true)->first();
                 $this->ensure((bool) $hub && ! empty($data['confirmed']), 'Chọn hub đang bật và xác nhận sách thực tế đã về.');
-                $updates += ['hub_id' => $hub->id, 'holder_id' => null, 'handover_campus' => null, 'is_lendable' => true];
+                $updates += ['hub_id' => $hub->id, 'holder_id' => null, 'handover_campus' => null, 'handover_opens_at' => null, 'handover_closes_at' => null, 'is_lendable' => true];
             } elseif ($action === 'archive') {
                 $this->ensure(! $book->holder_id && ! DB::table('reservations')->where('book_id', $id)->where('status', 'ACTIVE')->exists(), 'Thu hồi sách và xử lý lịch nhận trước khi ngừng lưu thông.');
                 $updates += ['status' => 'ARCHIVED', 'is_lendable' => false];
