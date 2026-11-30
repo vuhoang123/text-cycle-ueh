@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 260" fill="none">
+  <defs>
+    <pattern id="windows" width="46" height="39" patternUnits="userSpaceOnUse"><rect x="7" y="7" width="27" height="25" fill="#1D6457"/><path d="M20 8v23" stroke="#8AB49C" stroke-width="2"/></pattern>
+    <g id="tree"><path d="M0 84C-32 81-43 55-21 42-37 15-9-4 7 10 26-9 48 12 38 29 63 44 50 75 24 77L22 106H0Z" fill="#3C8063"/><path d="M12 43v63m0-35L-6 53m18 9 18-17" stroke="#1E6352" stroke-width="4" stroke-linecap="round"/></g>
+  </defs>
+  <path d="m119 71 225-44 41 16v198l-266-13Z" fill="#99BEA2"/>
+  <path d="m119 71 225-44v215l-225-14Z" fill="#E7EBD1"/>
+  <path d="m143 90 177-33v166l-177-8Z" fill="url(#windows)"/>
+  <path d="m344 112 259 36v97l-259-3Z" fill="#D3DEC2"/>
+  <path d="m370 132 209 29v65l-209-3Z" fill="url(#windows)"/>
+  <path d="m119 111 225-35m-225 75 225-25m-225 65 225-13m26-17 233 29m-233 9 233 21" stroke="#EDF0D9" stroke-width="9"/>
+  <path d="M167 85v135m71-148v153m67-166v170m99-92v94m69-85v87m65-78v79" stroke="#E7EBD1" stroke-width="8"/>
+  <path d="m119 71 225-44v11L119 82Z" fill="#F8F6DE"/>
+  <path d="m245 48 84-16v49l-84 13Z" fill="#2F7A63"/>
+  <text x="252" y="76" fill="#FCFBE9" font-family="Arial,sans-serif" font-size="29" font-weight="700" transform="rotate(-10 252 76)">UEH</text>
+  <path d="m344 112 259 36v12l-259-36Z" fill="#F1F0D6"/>
+  <path d="M270 203h44v32h-44Z" fill="#236654"/>
+  <path d="m291 203 23-3v35h-23Z" fill="#488D73"/>
+  <use href="#tree" transform="translate(20 135) scale(1.1)"/><use href="#tree" transform="translate(76 172) scale(.7)"/><use href="#tree" transform="translate(588 144) scale(.95)"/><use href="#tree" transform="translate(650 157) scale(.83)"/><use href="#tree" transform="translate(731 128) scale(1.08)"/><use href="#tree" transform="translate(813 153) scale(.88)"/><use href="#tree" transform="translate(897 139) scale(1)"/><use href="#tree" transform="translate(970 174) scale(.64)"/>
+</svg>

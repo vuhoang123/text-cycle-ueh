@@ -6,7 +6,10 @@
 <div class="auth-brand-identity"><img src="{{ asset('brand-mark.png') }}" alt="" width="102" height="116"><div><p class="auth-brand-name">Smart Text-Cycle</p><p class="auth-brand-tagline">Sách cũ trao tay, tri thức tiếp nối.</p></div></div>
 <div class="auth-brand-message"><p class="auth-brand-caption">CÙNG TIẾP NỐI TRI THỨC</p><h2>Mỗi cuốn sách.<br>Một hành trình mới.</h2></div>
 </div>
-<img class="auth-brand-illustration" src="{{ asset('login-illustration.jpg') }}" alt="" width="720" height="604">
+<div class="auth-brand-scene" aria-hidden="true">
+<img class="auth-book-cycle" src="{{ asset('login-book-cycle.svg') }}" alt="" width="960" height="560">
+<div class="auth-campus"><img src="{{ asset('login-campus.svg') }}" alt="" width="1000" height="260"></div>
+</div>
 </section>
 <section class="auth-form"><div class="auth-form-inner"><p class="auth-role">QUẢN TRỊ VIÊN</p><h1>Chào mừng trở lại.</h1><p class="lead">Đăng nhập bằng email và mật khẩu Admin được cấp quyền.</p>
 @if(session('status'))<div class="notice success" role="status">{{ session('status') }}</div>@endif<x-errors/>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" fill="none">
+  <defs>
+    <linearGradient id="cycle" x1="210" y1="80" x2="730" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#8EBF9B"/><stop offset=".55" stop-color="#F3F0CF"/><stop offset="1" stop-color="#B5D1A3"/></linearGradient>
+    <linearGradient id="cover" x1="0" y1="0" x2="140" y2="96" gradientUnits="userSpaceOnUse"><stop stop-color="#85B19B"/><stop offset="1" stop-color="#347D69"/></linearGradient>
+    <linearGradient id="page" x1="310" y1="210" x2="630" y2="395" gradientUnits="userSpaceOnUse"><stop stop-color="#FFFEEC"/><stop offset="1" stop-color="#DCE1BF"/></linearGradient>
+    <g id="book">
+      <path d="M7 16 113 0 149 54 42 75C22 74 9 59 7 43Z" fill="#296D59"/>
+      <path d="M15 34 115 18 144 59 44 78C29 77 17 65 15 52Z" fill="#ECEACC"/>
+      <path d="m30 49 102-17m-93 31 100-18" stroke="#C4CFAC" stroke-width="3"/>
+      <path d="M7 16 113 0 149 44 42 65C24 65 10 51 7 35Z" fill="url(#cover)"/>
+      <path d="M25 19 44 62" stroke="#B5CEA5" stroke-width="4"/>
+      <path d="m56 18 36-5 13 14-36 6Z" fill="#E8ECD0"/>
+      <path d="m75 42 31-5" stroke="#B4D1AE" stroke-width="3"/>
+    </g>
+    <g id="leaf"><path d="M0 29C0 9 14 2 35 0 34 19 21 31 0 29Z" fill="#A3BF7B"/><path d="M0 29 27 7" stroke="#D0D9A5" stroke-width="2" stroke-linecap="round"/></g>
+  </defs>
+  <ellipse cx="480" cy="344" rx="190" ry="28" fill="#0A443B" opacity=".35"/>
+  <g stroke="url(#cycle)" stroke-width="17" stroke-linecap="round">
+    <path d="M237 166C282 107 339 81 413 78"/><path d="M703 137C760 177 789 227 790 291"/><path d="M714 407C662 461 599 487 531 484"/><path d="M253 411C199 372 172 325 171 269"/>
+  </g>
+  <g fill="#E9EDCB"><path d="m407 55 45 23-43 27Z"/><path d="m765 285 25 44 26-45Z"/><path d="m536 459-46 23 43 27Z"/><path d="m146 275 24-45 27 43Z"/></g>
+  <use href="#book" transform="translate(584 37) rotate(12 75 40)"/>
+  <use href="#book" transform="translate(100 188) rotate(-24 75 40)"/>
+  <use href="#book" transform="translate(716 345) rotate(-25 75 40)"/>
+  <use href="#book" transform="translate(330 443) rotate(10 75 40)"/>
+  <path d="M299 239C365 208 426 224 480 256 534 224 595 208 661 239L687 373C611 354 550 363 480 405 410 363 349 354 273 373Z" fill="#397E66" stroke="#9EBC87" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M311 232C376 211 429 225 480 255V391C428 359 367 347 287 363Z" fill="#C9D3AE"/>
+  <path d="M649 232C584 211 531 225 480 255V391C532 359 593 347 673 363Z" fill="#C9D3AE"/>
+  <path d="M318 216C382 202 437 220 480 248V378C432 346 369 331 295 349Z" fill="url(#page)"/>
+  <path d="M642 216C578 202 523 220 480 248V378C528 346 591 331 665 349Z" fill="#FBFAE5"/>
+  <path d="M480 248V378" stroke="#BCC8A1" stroke-width="5"/>
+  <g stroke="#C5CFAB" stroke-width="4" stroke-linecap="round">
+    <path d="M334 241C380 235 424 246 455 263m-126-1c47-6 89 5 126 23m-130-1c48-5 92 6 130 23m-134-1c48-5 94 6 134 23"/>
+    <path d="M626 241C580 235 536 246 505 263m126-1c-47-6-89 5-126 23m130-1c-48-5-92 6-130 23m134-1c-48-5-94 6-134 23"/>
+  </g>
+  <path d="M467 399C470 414 490 414 493 399" stroke="#B4C794" stroke-width="5" stroke-linecap="round"/>
+  <g stroke="#ECF1D3" stroke-width="7" stroke-linecap="round"><path d="M480 202v-22m-25 28-10-18m60 18 10-18"/></g>
+  <use href="#leaf" transform="translate(115 74) rotate(-16)"/><use href="#leaf" transform="translate(824 163) rotate(7)"/><use href="#leaf" transform="translate(107 418) rotate(70)"/><use href="#leaf" transform="translate(803 476) rotate(14)"/>
+</svg>
