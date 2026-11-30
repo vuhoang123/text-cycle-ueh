@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Đăng nhập Admin · Smart Text-Cycle</title><link rel="stylesheet" href="{{ asset('admin.css') }}"><script src="{{ asset('admin.js') }}" defer></script></head>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Đăng nhập Admin · Smart Text-Cycle</title><link rel="stylesheet" href="{{ asset('admin.css') }}?v={{ filemtime(public_path('admin.css')) }}"><script src="{{ asset('admin.js') }}" defer></script></head>
 <body class="auth-page"><main class="auth-shell">
 <section class="auth-brand" aria-label="Smart Text-Cycle">
 <div class="auth-brand-content">

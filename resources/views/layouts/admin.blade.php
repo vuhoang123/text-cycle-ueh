@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>@yield('title') · Smart Text-Cycle</title><link rel="stylesheet" href="{{ asset('admin.css') }}"><script src="{{ asset('admin.js') }}" defer></script></head>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>@yield('title') · Smart Text-Cycle</title><link rel="stylesheet" href="{{ asset('admin.css') }}?v={{ filemtime(public_path('admin.css')) }}"><script src="{{ asset('admin.js') }}" defer></script></head>
 <body data-open-dialog="{{ $errors->any() ? old('_dialog') : (session('open_reservation') ? 'reservation-'.session('open_reservation') : '') }}">
 <a class="skip" href="#content">Đến nội dung</a>
 <aside class="sidebar"><a class="brand sidebar-brand" href="{{ route('admin.books') }}"><img src="{{ asset('brand-mark.png') }}" alt="" width="30" height="36"><span>Smart Text-Cycle<small>Admin</small></span></a>
